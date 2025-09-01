@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Med Desk — Medicine Calculator</title>
+<style>
+  :root{
+    --blue:#0d6efd;
+    --blue-dark:#0846b0;
+    --accent:#6f42c1;
+    --muted:#f1f5fb;
+    --success:#198754;
+    --danger:#dc3545;
+  }
+  *{box-sizing:border-box}
+  body{font-family: "Segoe UI", Roboto, Arial; margin:0; background: linear-gradient(180deg,#f7fbff 0%, #f2f8ff 100%); color:#222;}
+  header{background: linear-gradient(90deg,var(--blue),var(--accent)); color:#fff; padding:14px 18px; font-weight:700; display:flex; align-items:center; justify-content:space-between;}
+  header h1{font-size:18px; margin:0;}
+  .container{max-width:1000px; margin:20px auto; padding:18px; background:#fff; border-radius:12px; box-shadow:0 6px 20px rgba(20,30,60,0.08);}
+  /* Search */
+  .search-row{display:flex; gap:12px; align-items:center; margin-bottom:12px;}
+  #searchInput{flex:1; padding:10px 14px; border:2px solid var(--blue); border-radius:10px; font-size:15px; outline:none; transition:box-shadow .18s, border-color .18s;}
+  #searchInput:focus{box-shadow:0 6px 22px rgba(13,110,253,0.14); border-color:var(--blue-dark);}
+  .admin-btn{padding:8px 12px; background: linear-gradient(180deg,#ffd966,#ffc107); border:none; color:#222; border-radius:10px; cursor:pointer; font-weight:700; box-shadow:0 6px 14px rgba(255,193,7,0.16);}
+  .admin-btn:active{transform:translateY(1px);}
+
+  /* Table */
+  table{width:100%; border-collapse:collapse; margin-top:6px; border-radius:8px; overflow:hidden;}
+  th, td{padding:10px 8px; text-align:left; border-bottom:1px solid #eee; vertical-align:middle;}
+  thead th{background: linear-gradient(90deg,var(--blue),var(--accent)); color:#fff; font-weight:700; font-size:14px; text-align:center;}
+  tbody tr:nth-child(even){background:#fbfdff;}
+  .col-name{width:52%;}
+  .col-mrp{width:12%; text-align:center;}
+  .col-qty{width:12%; text-align:center;}
+  .col-total{width:24%; text-align:center;}
+
+  input.qty-input{width:80px; padding:6px 8px; border-radius:6px; border:1px solid #ccc; text-align:center;}
+  input.qty-input:focus{border-color:var(--blue); box-shadow:0 6px 18px rgba(13,110,253,0.08);}
+  .total-cell{font-weight:700; background: linear-gradient(90deg,#e6fff0,#eafaf2); padding:6px 8px; border-radius:6px; display:inline-block; min-width:84px; text-align:right; color:var(--success);}
+  .mrp-cell{font-weight:600; color:#0b5ed7;}
+
+  /* Grand total box */
+  .summary{margin-top:18px; display:flex; justify-content:space-between; gap:12px; align-items:center;}
+  .summary .info{font-size:14px; color:#555;}
+  .grand{background: linear-gradient(90deg,#fff3e0,#fff7ec); border:2px solid #ffd8a8; padding:12px 18px; border-radius:10px; font-weight:800; color:#b45309; min-width:260px; text-align:right; box-shadow: 0 6px 18px rgba(255, 176, 73, 0.08);}
+  /* Prevent number wrapping around dot */
+  td, th { white-space: nowrap; }
+  td .nowrap { white-space: nowrap; display:inline-block; }
+
+  /* Popup */
+  .overlay{display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); align-items:center; justify-content:center; z-index:999;}
+  .panel{width:420px; max-width:94%; background:#fff; border-radius:12px; padding:18px; box-shadow:0 10px 40px rgba(20,30,60,0.18);}
+  .panel h3{margin-top:0; color:var(--blue);}
+  .panel input[type="text"], .panel input[type="number"]{width:100%; padding:10px; border-radius:8px; border:1px solid #ddd; margin:8px 0;}
+  .panel .row{display:flex; gap:8px;}
+  .panel .row .flex{flex:1;}
+
+  /* Admin list */
+  #medList{margin:10px 0; max-height:260px; overflow:auto; padding:0; list-style:none;}
+  #medList li{display:flex; align-items:center; justify-content:space-between; padding:8px; border-radius:8px; margin-bottom:8px; background:#fbfbff; border:1px solid #eef; cursor:grab;}
+  .small-btn{padding:6px 8px; border-radius:6px; border:none; cursor:pointer; font-weight:700;}
+  .btn-edit{background:#ffc107; color:#111;}
+  .btn-del{background:#dc3545; color:#fff;}
+  .btn-drag{background:#e9ecef; color:#333; margin-right:8px;}
+  .control-row{display:flex; gap:8px; margin-top:8px; align-items:center;}
+
+  @media (max-width:640px){
+    .col-name{width:48%}
+    .col-mrp,.col-qty,.col-total{width:auto}
+    td, th{font-size:13px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>💊 Med Desk</h1>
+  <div>
+    <button class="admin-btn" id="openAdminBtn">Admin</button>
+  </div>
+</header>
+
+<main class="container">
+  <div class="search-row">
+    <input id="searchInput" placeholder="সার্চ করুন (উদাহরণ: Paracetamol 500 বা 117.15 বা ctz 10)" />
+    <div style="min-width:120px; text-align:right;">
+      <small style="color:#666">Saved: <span id="countBadge">0</span></small>
+    </div>
+  </div>
+
+  <table id="medicineTable" aria-label="Medicine table">
+    <thead>
+      <tr>
+        <th class="col-name">Medicine</th>
+        <th class="col-mrp">MRP (৳)</th>
+        <th class="col-qty">Qty</th>
+        <th class="col-total">Total (৳)</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <div class="summary">
+    <div class="info">Quantity change করলে পাশের টোটাল আপডেট হবে — সার্চ ফিল্টার প্রয়োগ করুন।</div>
+    <div class="grand" id="grandTotalBox">Grand Total: ৳0.00</div>
+  </div>
+</main>
+
+<!-- Admin Login Popup -->
+<div class="overlay" id="loginOverlay">
+  <div class="panel">
+    <h3>Admin Login</h3>
+    <input id="adminCode" type="password" placeholder="Enter admin code (5656)" />
+    <div class="control-row">
+      <button class="small-btn btn-edit" id="adminLoginBtn">Login</button>
+      <button class="small-btn" id="loginCloseBtn">Close</button>
+    </div>
+    <p id="loginMsg" style="color:#c0392b; margin:8px 0 0;"></p>
+  </div>
+</div>
+
+<!-- Admin Panel -->
+<div class="overlay" id="adminOverlay">
+  <div class="panel">
+    <h3>Admin Panel — Manage Medicines</h3>
+
+    <div class="row">
+      <input id="newName" class="flex" type="text" placeholder="Medicine name (e.g., Paracetamol)" />
+      <input id="newMrp" type="number" step="0.01" placeholder="MRP (e.g., 117.15)" style="width:120px;" />
+    </div>
+
+    <div class="control-row">
+      <button class="small-btn" id="addMedBtn" style="background:linear-gradient(90deg,var(--blue),var(--accent)); color:#fff;">➕ Add</button>
+      <button class="small-btn" id="refreshBtn" style="background:linear-gradient(90deg,#20c997,#198754); color:#fff;">🔄 Refresh</button>
+      <button class="small-btn" id="closeAdminBtn" style="background:var(--danger); color:#fff;">Close</button>
+    </div>
+
+    <h4 style="margin:12px 0 6px;">Medicine List (Drag to reorder)</h4>
+    <ul id="medList"></ul>
+    <small style="color:#666">Tip: Edit will let you change name/MRP. Drag & drop to reorder the saved list.</small>
+  </div>
+</div>
+
+<script>
+/* -------------------------
+  Utilities & Data handling
+   - support legacy string entries like "Paracetamol 500" by normalizing
+-------------------------*/
+const raw = JSON.parse(localStorage.getItem('medicines') || 'null');
+
+let medicines = (function normalize(rawData){
+  if(!rawData) {
+    // initial default small list
+    return [
+      {name: 'Paracetamol', mrp: 50.00},
+      {name: 'Ctz', mrp: 10.00},
+      {name: 'Pan', mrp: 40.00}
+    ];
+  }
+  // rawData exists — normalize each item
+  return rawData.map(item => {
+    if(typeof item === 'string'){
+      // try to extract trailing number (supports decimals)
+      const m = item.match(/^(.*\D)?\s*([\d]+(?:\.\d+)?)\s*$/);
+      if(m){
+        return { name: (m[1] || '').trim() || item.replace(m[2],'').trim(), mrp: parseFloat(m[2]) };
+      } else {
+        return { name: item, mrp: 0 };
+      }
+    } else if(typeof item === 'object'){
+      // object may be {name: "Paracetamol 500"} or {name:"Paracetamol", mrp:500}
+      if(item.mrp === undefined || item.mrp === null){
+        // try to parse number from name
+        const m = (item.name || '').match(/^(.*\D)?\s*([\d]+(?:\.\d+)?)\s*$/);
+        if(m){
+          return { name: (m[1] || '').trim() || (item.name||''), mrp: parseFloat(m[2]) };
+        }
+      }
+      return { name: item.name || '', mrp
